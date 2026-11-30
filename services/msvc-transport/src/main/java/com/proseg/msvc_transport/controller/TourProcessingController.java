@@ -16,6 +16,8 @@ import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDraftRowReques
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingObservationReviewedRequestDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDraftRowResponseDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDriverAutoAssignResponseDto;
+import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingResourceEligibilityDto;
+import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingResourceEligibilityRequestDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingImportSchemaDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingVehicleAutoAssignResponseDto;
 import com.proseg.msvc_transport.dto.tourprocessing.FinalCommissionCheckDto;
@@ -119,6 +121,15 @@ public class TourProcessingController {
     @GetMapping("/drafts/{id}/rows/{rowId}")
     public ResponseEntity<ApiResponse<TourProcessingDraftRowResponseDto>> findDraftRow(@PathVariable UUID id, @PathVariable UUID rowId) {
         return ApiResponseBuilder.ok(tourProcessingDraftService.findRow(id, rowId), "Fila del borrador de depuración");
+    }
+
+    @PostMapping("/drafts/{id}/resource-eligibility")
+    public ResponseEntity<ApiResponse<TourProcessingResourceEligibilityDto>> resourceEligibility(
+            @PathVariable UUID id,
+            @Valid @RequestBody TourProcessingResourceEligibilityRequestDto request
+    ) {
+        return ApiResponseBuilder.ok(tourProcessingDraftService.resourceEligibility(id, request),
+                "Disponibilidad de choferes y vehículos");
     }
 
     @PostMapping("/drafts/{id}/rows/warnings")

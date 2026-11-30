@@ -5,6 +5,8 @@ import AddCircleOutlineOutlinedIcon from '@mui/icons-material/AddCircleOutlineOu
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { queryKeys } from '../../../../common/query';
 import { useTourProcessingCatalogMatch } from '../../hooks/useTourProcessingCatalogMatch.js';
+import { useTourProcessingResourceEligibility } from '../../hooks/useTourProcessingResourceEligibility.js';
+import ResourceEligibilityIcon from './ResourceEligibilityIcon.jsx';
 import { toDriverOption, toVehicleOption } from '../../hooks/useTransportOptions.js';
 import DriverFormModal from '../drivers/DriverFormModal.jsx';
 import VehicleFormModal from '../vehicles/VehicleFormModal.jsx';
@@ -55,7 +57,7 @@ function isSameEntry(option, value) {
     return catalogEntryLabel(option) === catalogEntryLabel(value);
 }
 
-function renderCatalogOption({ key, ...props }, option) {
+function renderCatalogOption({ key, ...props }, option, reasons) {
     return (
         <Box component="li" key={key} {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -65,6 +67,7 @@ function renderCatalogOption({ key, ...props }, option) {
                 )}
             </Box>
             {option.badge && <Chip size="small" variant="outlined" color={option.badge.color} label={option.badge.label} />}
+            {reasons && <ResourceEligibilityIcon reasons={reasons} />}
         </Box>
     );
 }
@@ -108,7 +111,7 @@ function UnitTabsPaper({ children, unitTab, onUnitTabChange, ...paperProps }) {
     );
 }
 
-export default function TourProcessingCatalogField({ kind, value, onChange, onBlur, isEdit, disabled, errorText, generalServicesOnly = false, unitTabs = false, sx }) {
+export default function TourProcessingCatalogField({ kind, value, onChange, onBlur, isEdit, disabled, errorText, generalServicesOnly = false, unitTabs = false, eligibility, sx }) {
     const theme = useTheme();
     const accentColor = theme.vars.palette.tones.rose.fg;
     const queryClient = useQueryClient();
@@ -119,6 +122,8 @@ export default function TourProcessingCatalogField({ kind, value, onChange, onBl
     const unavailable = kind === 'vehicle' && Boolean(catalog.isUnavailable?.(value));
     const [unitTab, setUnitTab] = useState(OTHER_UNIT_TAB);
     const [popupOpen, setPopupOpen] = useState(false);
+    const resourceEligibility = useTourProcessingResourceEligibility(eligibility, popupOpen);
+    const reasonsById = kind === 'driver' ? resourceEligibility.drivers : resourceEligibility.vehicles;
     const options = useMemo(() => {
         const isGeneralServices = (option) => (option.unit ?? GENERAL_SERVICES_UNIT) === GENERAL_SERVICES_UNIT;
         if (generalServicesOnly) return catalog.options.filter(isGeneralServices);
@@ -203,7 +208,7 @@ export default function TourProcessingCatalogField({ kind, value, onChange, onBl
                 getOptionLabel={catalogEntryLabel}
                 isOptionEqualToValue={isSameEntry}
                 filterOptions={filterCatalogEntries}
-                renderOption={renderCatalogOption}
+                renderOption={(props, option) => renderCatalogOption(props, option, reasonsById.get(option.id))}
                 slots={unitTabs ? { paper: UnitTabsPaper } : undefined}
                 slotProps={{
                     listbox: { sx: { maxHeight: 320 } },

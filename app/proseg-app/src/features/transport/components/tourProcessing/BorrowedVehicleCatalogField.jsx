@@ -6,13 +6,26 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { queryKeys } from '../../../../common/query';
 import BorrowedVehicleFormModal from '../vehicles/BorrowedVehicleFormModal.jsx';
 import { plateMatchKey } from './tourProcessingCatalogMatch.js';
+import { useTourProcessingResourceEligibility } from '../../hooks/useTourProcessingResourceEligibility.js';
+import ResourceEligibilityIcon from './ResourceEligibilityIcon.jsx';
 
-export default function BorrowedVehicleCatalogField({ value, plate = '', onChange, onBlur, options, loading, disabled, errorText, required = false, sx }) {
+function renderVehicleOption({ key, ...props }, option, reasons) {
+    return (
+        <Box component="li" key={key} {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{option.label}</Box>
+            {reasons && <ResourceEligibilityIcon reasons={reasons} />}
+        </Box>
+    );
+}
+
+export default function BorrowedVehicleCatalogField({ value, plate = '', onChange, onBlur, options, loading, disabled, errorText, required = false, eligibility, sx }) {
     const theme = useTheme();
     const accentColor = theme.vars.palette.tones.rose.fg;
     const queryClient = useQueryClient();
     const [text, setText] = useState(plate);
     const [addOpen, setAddOpen] = useState(false);
+    const [popupOpen, setPopupOpen] = useState(false);
+    const { vehicles: reasonsById } = useTourProcessingResourceEligibility(eligibility, popupOpen);
     const selected = options.find((option) => option.id === value) ?? null;
     const inputValue = selected?.label ?? text;
     const missing = !loading && !value && inputValue.trim() && !options.some((option) => plateMatchKey(option.label) === plateMatchKey(inputValue));
@@ -37,6 +50,9 @@ export default function BorrowedVehicleCatalogField({ value, plate = '', onChang
                 autoSelect
                 openOnFocus
                 forcePopupIcon
+                onOpen={() => setPopupOpen(true)}
+                onClose={() => setPopupOpen(false)}
+                renderOption={(props, option) => renderVehicleOption(props, option, reasonsById.get(option.id))}
                 options={options}
                 loading={loading}
                 value={selected}

@@ -722,6 +722,21 @@ function TourProcessingDraftRowForm({ row, draftId, isEdit, saving, showOptions,
         />
     );
 
+    const eligibility = {
+        draftId,
+        rowId: row.id,
+        resourceType: values.resourceType,
+        driver: values.driver,
+        vehicle: values.vehicle,
+        borrowedVehicleId: values.borrowedVehicleId,
+        passengers: values.passengers,
+        tourPassengers: values.passengers,
+        departureDate: values.departureDate,
+        departureTime: values.departureTime,
+        returnDate: values.returnDate,
+        returnTime: values.returnTime,
+    };
+
     const renderCatalogField = (key) => (
         <TourProcessingCatalogField
             kind={key}
@@ -733,6 +748,7 @@ function TourProcessingDraftRowForm({ row, draftId, isEdit, saving, showOptions,
             errorText={isEdit ? visibleError(key) : undefined}
             generalServicesOnly={key === 'driver' && (!values.resourceType || values.resourceType === 'INTERNAL')}
             unitTabs={key === 'driver' && values.resourceType === 'BORROWED_VEHICLE'}
+            eligibility={eligibility}
             sx={fieldSx}
         />
     );
@@ -836,6 +852,7 @@ function TourProcessingDraftRowForm({ row, draftId, isEdit, saving, showOptions,
                                 loaded={externalVehicles.loaded}
                                 isEdit={isEdit}
                                 disabled={saving}
+                                eligibility={eligibility}
                                 sx={fieldSx}
                             />
                         )
@@ -851,6 +868,7 @@ function TourProcessingDraftRowForm({ row, draftId, isEdit, saving, showOptions,
                             disabled={saving}
                             errorText={visibleError('borrowedVehicleId')}
                             required
+                            eligibility={eligibility}
                             sx={fieldSx}
                         />
                     ) : renderReadOnly('Vehículo prestado', row.borrowedVehiclePlate))}
@@ -869,6 +887,7 @@ function TourProcessingDraftRowForm({ row, draftId, isEdit, saving, showOptions,
                         borrowedVehicles={borrowedVehicles}
                         externalVehicles={externalVehicles}
                         vehicleOptions={vehicleOptions.options}
+                        eligibility={eligibility}
                         error={submitted ? errors.assignments : undefined}
                     />
                 )}

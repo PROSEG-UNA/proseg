@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 public class DriverWorkload {
 
@@ -170,7 +171,11 @@ public class DriverWorkload {
     }
 
     public Optional<TourProcessingDraftAssignment> findOverlap(TourProcessingDraftAssignment tour) {
-        return tours.stream().filter(existing -> !sharedTrip(existing, tour) && DriverHoursRules.toursOverlap(existing, tour)).findFirst();
+        return findOverlaps(tour).findFirst();
+    }
+
+    public Stream<TourProcessingDraftAssignment> findOverlaps(TourProcessingDraftAssignment tour) {
+        return tours.stream().filter(existing -> !sharedTrip(existing, tour) && DriverHoursRules.toursOverlap(existing, tour));
     }
 
     public Map<LocalDate, Double> hoursByDate() {

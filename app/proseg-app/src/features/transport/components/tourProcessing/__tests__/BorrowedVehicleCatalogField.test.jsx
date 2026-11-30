@@ -6,6 +6,12 @@ import AppTheme from '../../../../../common/theme/AppTheme';
 import { queryKeys } from '../../../../../common/query';
 import BorrowedVehicleCatalogField from '../BorrowedVehicleCatalogField.jsx';
 
+const fetchEligibility = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../services/tourProcessing/tourProcessingService.js', () => ({
+    fetchTourProcessingDraftResourceEligibility: fetchEligibility,
+}));
+
 vi.mock('../../vehicles/BorrowedVehicleFormModal.jsx', () => ({
     default: ({ initialValues, onSaved }) => (
         <div>
@@ -18,6 +24,27 @@ vi.mock('../../vehicles/BorrowedVehicleFormModal.jsx', () => ({
 afterEach(cleanup);
 
 describe('BorrowedVehicleCatalogField', () => {
+    it('marca con advertencia el vehículo que no se puede escoger y muestra los motivos', async () => {
+        fetchEligibility.mockResolvedValue({ drivers: [], vehicles: [{ id: 'b1', reasons: ['Ya está asignado a la gira 200.'] }] });
+        const eligibility = {
+            draftId: 'draft-1', rowId: 'row-1',
+            departureDate: '2026-05-04', departureTime: '08:00', returnDate: '2026-05-04', returnTime: '12:00',
+        };
+        render(
+            <AppTheme defaultColorScheme="light">
+                <QueryClientProvider client={new QueryClient()}>
+                    <BorrowedVehicleCatalogField value="" options={[{ id: 'b1', label: 'PRE-123' }]} loading={false} onChange={vi.fn()} eligibility={eligibility} />
+                </QueryClientProvider>
+            </AppTheme>,
+        );
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Vehículo prestado' }));
+        await userEvent.hover(await screen.findByRole('img', { name: 'Ya está asignado a la gira 200.' }));
+
+        expect(screen.getByText('PRE-123')).toBeInTheDocument();
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Ya está asignado a la gira 200.');
+    });
+
     it('advierte y permite agregar un vehículo prestado escrito en la gira', async () => {
         const queryClient = new QueryClient();
         queryClient.setQueryData(queryKeys.transport.borrowedVehicleOptions(), [{ id: 'b1', label: 'PRE-123' }]);

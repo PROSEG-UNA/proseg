@@ -44,7 +44,7 @@ public final class TourAssignmentRules {
     );
 
     private static final String ACTIVE_STATUS = "ACTIVE";
-    private static final int MIN_EXTERNAL_PASSENGERS = 5;
+    public static final int MIN_EXTERNAL_PASSENGERS = 5;
     private static final int PRIORITY_ONE = 1;
     private static final double TOLERANCE = 0.005;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");

@@ -6,6 +6,12 @@ import AppTheme from '../../../../../common/theme/AppTheme';
 import { queryKeys } from '../../../../../common/query';
 import ExternalVehicleCatalogField from '../ExternalVehicleCatalogField.jsx';
 
+const fetchEligibility = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../services/tourProcessing/tourProcessingService.js', () => ({
+    fetchTourProcessingDraftResourceEligibility: fetchEligibility,
+}));
+
 vi.mock('../../../../../common/hooks/index.js', () => ({
     usePermissions: () => ({ hasPermission: () => true, hasAnyPermission: () => true }),
 }));
@@ -48,6 +54,27 @@ function renderField(props = {}, queryClient = new QueryClient()) {
 }
 
 describe('ExternalVehicleCatalogField', () => {
+    it('marca con advertencia el vehículo que no se puede escoger y muestra los motivos', async () => {
+        fetchEligibility.mockResolvedValue({ drivers: [], vehicles: [{ id: 'e1', reasons: ['Ya está asignado a la gira 200.'] }] });
+        const eligibility = {
+            draftId: 'draft-1', rowId: 'row-1',
+            departureDate: '2026-05-04', departureTime: '08:00', returnDate: '2026-05-04', returnTime: '12:00',
+        };
+        render(
+            <AppTheme defaultColorScheme="light">
+                <QueryClientProvider client={new QueryClient()}>
+                    <ExternalVehicleCatalogField provider="" plate="" isEdit loaded options={OPTIONS} loading={false} onChange={vi.fn()} eligibility={eligibility} />
+                </QueryClientProvider>
+            </AppTheme>,
+        );
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Placa' }));
+        await userEvent.hover(await screen.findByRole('img', { name: 'Ya está asignado a la gira 200.' }));
+
+        expect(screen.getByText('HB4380')).toBeInTheDocument();
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Ya está asignado a la gira 200.');
+    });
+
     it('ofrece solo las placas disponibles con su proveedor y completa el proveedor al elegir una', async () => {
         const onChange = vi.fn();
         renderField({ onChange });

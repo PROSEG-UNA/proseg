@@ -11,6 +11,8 @@ import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDraftRowIssueD
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDraftRowRequestDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDraftRowResponseDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingDriverAutoAssignResponseDto;
+import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingResourceEligibilityDto;
+import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingResourceEligibilityRequestDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingImportColumnDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingImportSchemaDto;
 import com.proseg.msvc_transport.dto.tourprocessing.TourProcessingVehicleAutoAssignResponseDto;
@@ -24,6 +26,7 @@ import com.proseg.msvc_transport.entity.TourProcessingDraftDay;
 import com.proseg.msvc_transport.entity.TourProcessingDraftStatus;
 import com.proseg.msvc_transport.entity.TourProcessingDraftTour;
 import com.proseg.msvc_transport.entity.Driver;
+import com.proseg.msvc_transport.entity.DriverUnit;
 import com.proseg.msvc_transport.entity.ObservationKeyword;
 import com.proseg.msvc_transport.entity.ResourceType;
 import com.proseg.msvc_transport.entity.TourApprovalStatus;
@@ -44,6 +47,7 @@ import com.proseg.msvc_transport.service.driverhours.DriverAutoAssigner;
 import com.proseg.msvc_transport.service.driverhours.MandatoryCoverageSummary;
 import com.proseg.msvc_transport.service.driverhours.DriverHoursRules;
 import com.proseg.msvc_transport.service.driverhours.DriverRejection;
+import com.proseg.msvc_transport.service.driverhours.ResourceEligibility;
 import com.proseg.msvc_transport.service.driverhours.ManualDays;
 import com.proseg.msvc_transport.service.driverhours.TourTrips;
 import com.proseg.msvc_transport.service.driverhours.UlloaTours;
@@ -538,6 +542,87 @@ public class TourProcessingDraftService {
                 .findFirst()
                 .orElseGet(() -> detachedCopy(current));
         return warningsFor(draft, copies, edited, request);
+    }
+
+    @Transactional(readOnly = true)
+    public TourProcessingResourceEligibilityDto resourceEligibility(UUID draftId, TourProcessingResourceEligibilityRequestDto request) {
+        TourProcessingDraft draft = readableDraft(draftId);
+        TourProcessingDraftTour edited = request.getRowId() == null ? null
+                : getEditableTour(draftId, request.getRowId(), "Edita la distribución desde la gira principal");
+        List<TourProcessingDraftAssignment> others = assignmentsOf(tourRepository.findAllByDraftIdOrderByRowNumberAsc(draftId)).stream()
+                .filter(assignment -> edited == null || !edited.getId().equals(assignment.getTour().getId()))
+                .toList();
+        List<Driver> drivers = driverRepository.findAll();
+        List<Vehicle> vehicles = vehicleRepository.findAll();
+        TourProcessingDraftAssignment candidate = eligibilityCandidate(request);
+        ResourceEligibility eligibility = new ResourceEligibility(candidate, request.getPassengers(),
+                DraftCatalogLinker.of(drivers, vehicles).driverOf(request.getDriver()), DriverHoursRules.vehiclesById(vehicles), others);
+        return switch (candidate.getResourceType()) {
+            case INTERNAL -> new TourProcessingResourceEligibilityDto(
+                    internalDriverEligibility(draft, eligibility, drivers, vehicles, others),
+                    unavailableResources(vehicles, Vehicle::getId, eligibility::internalVehicleReasons));
+            case BORROWED_VEHICLE -> {
+                BorrowedVehicle selected = request.getBorrowedVehicleId() == null ? null
+                        : borrowedVehicleRepository.findByIdAndIsDeletedFalse(request.getBorrowedVehicleId()).orElse(null);
+                yield new TourProcessingResourceEligibilityDto(
+                        unavailableResources(drivers, Driver::getId, driver -> eligibility.borrowedDriverReasons(driver, selected)),
+                        unavailableResources(borrowedVehicleRepository.findAllByIsDeletedFalse(), BorrowedVehicle::getId,
+                                eligibility::borrowedVehicleReasons));
+            }
+            case EXTERNAL -> new TourProcessingResourceEligibilityDto(
+                    List.of(),
+                    unavailableResources(externalVehicleRepository.findAllByIsDeletedFalse(), ExternalVehicle::getId,
+                            vehicle -> eligibility.externalVehicleReasons(vehicle, request.getTourPassengers())));
+        };
+    }
+
+    private List<TourProcessingResourceEligibilityDto.Resource> internalDriverEligibility(
+            TourProcessingDraft draft,
+            ResourceEligibility eligibility,
+            List<Driver> drivers,
+            List<Vehicle> vehicles,
+            List<TourProcessingDraftAssignment> others
+    ) {
+        if (draft.getYear() == null || draft.getMonth() == null || draft.getBusinessDays() == null) {
+            return List.of();
+        }
+        DriverAutoAssigner assigner = new DriverAutoAssigner(draft.getYear(), draft.getMonth(), businessDaysService.forDraft(draft), drivers,
+                vehicles, others, draftHoursService.manualDays(draft.getId()));
+        List<Driver> generalServices = drivers.stream()
+                .filter(driver -> driver.getOrganizationalUnit() == DriverUnit.GENERAL_SERVICES)
+                .toList();
+        return unavailableResources(generalServices, Driver::getId, driver -> eligibility.internalDriverReasons(assigner, driver));
+    }
+
+    private static <T> List<TourProcessingResourceEligibilityDto.Resource> unavailableResources(
+            List<T> resources,
+            Function<T, UUID> idOf,
+            Function<T, List<String>> reasonsOf
+    ) {
+        return resources.stream()
+                .map(resource -> new TourProcessingResourceEligibilityDto.Resource(idOf.apply(resource), reasonsOf.apply(resource)))
+                .filter(resource -> !resource.reasons().isEmpty())
+                .toList();
+    }
+
+    private TourProcessingDraftAssignment eligibilityCandidate(TourProcessingResourceEligibilityRequestDto request) {
+        TourProcessingDraftTour tour = TourProcessingDraftTour.builder()
+                .number("")
+                .priority(1)
+                .passengers(1)
+                .departureDate(request.getDepartureDate())
+                .departureTime(request.getDepartureTime())
+                .returnDate(request.getReturnDate())
+                .returnTime(request.getReturnTime())
+                .build();
+        ResourceType type = request.getResourceType() == null ? ResourceType.INTERNAL : request.getResourceType();
+        Vehicle vehicle = type == ResourceType.INTERNAL ? catalogLinker().vehicleOf(request.getVehicle()) : null;
+        return tour.addAssignment(TourProcessingDraftAssignment.builder()
+                .part(1)
+                .passengers(1)
+                .resourceType(type)
+                .vehicleId(vehicle == null ? null : vehicle.getId())
+                .build());
     }
 
     @Transactional(readOnly = true)

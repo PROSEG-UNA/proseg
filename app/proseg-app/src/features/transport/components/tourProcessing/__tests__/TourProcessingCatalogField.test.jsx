@@ -8,6 +8,11 @@ import TourProcessingCatalogField from '../TourProcessingCatalogField.jsx';
 import { queryKeys } from '../../../../../common/query';
 
 const mocks = vi.hoisted(() => ({ catalog: null }));
+const fetchEligibility = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../services/tourProcessing/tourProcessingService.js', () => ({
+    fetchTourProcessingDraftResourceEligibility: fetchEligibility,
+}));
 
 vi.mock('../../../hooks/useTourProcessingCatalogMatch.js', () => ({
     useTourProcessingCatalogMatch: () => mocks.catalog,
@@ -86,6 +91,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('TourProcessingCatalogField', () => {
+    it('marca con advertencia al chofer que no puede atender la gira y muestra todos los motivos', async () => {
+        mocks.catalog.driver.options = [{ ...DRIVER_ENTRIES[0], id: 'driver-1' }, { ...DRIVER_ENTRIES[1], id: 'driver-2' }];
+        fetchEligibility.mockResolvedValue({ drivers: [{ id: 'driver-2', reasons: ['Se cruza con la gira 200.', 'No está activo.'] }], vehicles: [] });
+        const eligibility = {
+            draftId: 'draft-1', rowId: 'row-1', vehicle: '',
+            departureDate: '2026-05-04', departureTime: '08:00', returnDate: '2026-05-04', returnTime: '12:00',
+        };
+        renderField({ value: '', eligibility });
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Chofer' }));
+        const icon = await screen.findByRole('img', { name: 'Se cruza con la gira 200. No está activo.' });
+        expect(screen.getAllByRole('img', { name: /./ })).toHaveLength(1);
+
+        await userEvent.hover(icon);
+
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Se cruza con la gira 200.No está activo.');
+    });
+
     it('no ofrece opciones cuando el chofer ya esta en el sistema', () => {
         renderField({ value: 'Jorge Francisco Mena' });
 
