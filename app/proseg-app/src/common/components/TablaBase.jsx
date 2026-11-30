@@ -507,6 +507,7 @@ export default function TableBase({
             sx: {
                 backgroundColor: 'background.paper',
                 padding: 0,
+                '& > .MuiCollapse-root': { width: '100%' },
             },
         },
 
