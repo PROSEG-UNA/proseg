@@ -42,6 +42,7 @@ public class TransportSchemaMigration implements SmartInitializingSingleton {
             apply(5, "db/transport-closed-draft.sql");
             apply(6, "db/transport-driver-ordinary-schedules.sql");
             apply(7, "db/transport-afternoon-ordinary-end.sql");
+            apply(8, "db/transport-external-vehicles-seed.sql");
             LEGACY_TABLES.forEach(this::dropIfEmpty);
         });
     }
