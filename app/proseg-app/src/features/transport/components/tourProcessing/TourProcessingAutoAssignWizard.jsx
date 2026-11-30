@@ -325,7 +325,6 @@ export default function TourProcessingAutoAssignWizard({
                                 hasDuplicates={false}
                                 onOpenRow={onOpenRow}
                                 fitContainer
-                                virtualizeRows={tableOptions.state.pagination.pageSize > 20}
                                 expansionStorageKey={EXPANSION_STORAGE_KEY}
                             />
                         </Box>

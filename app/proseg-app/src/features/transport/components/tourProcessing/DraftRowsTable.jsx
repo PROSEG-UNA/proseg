@@ -25,7 +25,6 @@ const DraftRowsTable = memo(function DraftRowsTable({
     hasDuplicates,
     onOpenRow,
     fitContainer = false,
-    virtualizeRows = true,
     expansionStorageKey = 'tour-processing-draft-rows-expand-all',
 }) {
     const [duplicateColumnHidden, setDuplicateColumnHidden] = useState(false);
@@ -60,12 +59,12 @@ const DraftRowsTable = memo(function DraftRowsTable({
     const mergedTableOptions = useMemo(() => ({
         ...tableOptions,
         ...expansionOptions,
-        enableRowVirtualization: virtualizeRows,
+        layoutMode: 'grid',
         onColumnVisibilityChange: handleColumnVisibilityChange,
         state: { ...tableOptions.state, ...expansionOptions.state, columnVisibility, density: 'compact' },
         rowCount: totalElements,
         muiPaginationProps: { rowsPerPageOptions: [10, 20, 50] },
-    }), [tableOptions, expansionOptions, handleColumnVisibilityChange, columnVisibility, totalElements, virtualizeRows]);
+    }), [tableOptions, expansionOptions, handleColumnVisibilityChange, columnVisibility, totalElements]);
 
     return (
         <TableBase
