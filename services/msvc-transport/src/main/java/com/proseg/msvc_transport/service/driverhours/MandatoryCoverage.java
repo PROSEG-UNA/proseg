@@ -332,6 +332,7 @@ final class MandatoryCoverage {
 
     private static String label(DriverRejection.Reason reason) {
         return switch (reason) {
+            case INACTIVE_DRIVER -> "chofer inactivo";
             case INVALID_SCHEDULE -> "datos incompletos";
             case INCOMPATIBLE_VEHICLE -> "vehículo no compatible";
             case OVERLAP -> "cruce de horario";

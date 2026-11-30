@@ -589,6 +589,20 @@ class DriverAutoAssignerTest {
     }
 
     @Test
+    void listsEveryReasonWhyADriverCannotTakeATour() {
+        Driver ana = driver("Ana");
+        ana.setStatus("INACTIVE");
+        TourProcessingDraftAssignment morning = assigned(sameDayTour("1", "2026-05-09", "07:30", "16:30"), ana);
+        TourProcessingDraftAssignment overlapping = sameDayTour("2", "2026-05-09", "15:00", "21:00");
+        DriverAutoAssigner assigner = new DriverAutoAssigner(2026, 5, MAY_BUSINESS_DAYS, List.of(ana), List.of(morning));
+
+        assertThat(assigner.rejectionsFor(ana, overlapping))
+                .extracting(DriverRejection::reason)
+                .contains(DriverRejection.Reason.INACTIVE_DRIVER, DriverRejection.Reason.OVERLAP,
+                        DriverRejection.Reason.DAY_HOURS_EXCEEDED, DriverRejection.Reason.WEEKEND_WITHOUT_SURPLUS);
+    }
+
+    @Test
     void acceptsATourWhenTheDriverIsFree() {
         Driver ana = driver("Ana");
         TourProcessingDraftAssignment otherDay = assigned(sameDayTour("200", "2026-05-12", "08:00", "17:00"), ana);

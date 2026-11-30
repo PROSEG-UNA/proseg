@@ -54,6 +54,7 @@ export function buildDriverCatalogEntry(driver) {
     const restrictions = driver.restrictions?.trim() ?? '';
     const inactive = driver.status === 'INACTIVE';
     return {
+        id: driver.id,
         label: driver.label,
         unit: driver.unit ?? GENERAL_SERVICES_UNIT,
         secondary: joinParts([unit, schedule, allowedTypes && `Maneja: ${allowedTypes}`, restrictions && `Restricción: ${restrictions}`]),
@@ -67,6 +68,7 @@ export function buildVehicleCatalogEntry(vehicle) {
     const capacity = vehicle.capacity != null ? `${vehicle.capacity} pasajeros` : '';
     const unavailable = vehicle.available === false;
     return {
+        id: vehicle.id,
         label: vehicle.label,
         secondary: joinParts([type, capacity]),
         badge: unavailable ? { label: 'No disponible', color: 'error' } : null,
@@ -77,6 +79,7 @@ export function buildVehicleCatalogEntry(vehicle) {
 export function buildExternalVehicleCatalogEntry(vehicle) {
     const capacity = vehicle.capacity != null ? `${vehicle.capacity} pasajeros` : '';
     return {
+        id: vehicle.id,
         label: vehicle.label,
         provider: vehicle.provider,
         secondary: joinParts([vehicle.provider, capacity]),

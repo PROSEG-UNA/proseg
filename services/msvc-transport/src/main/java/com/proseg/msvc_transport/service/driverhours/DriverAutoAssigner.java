@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 public class DriverAutoAssigner {
@@ -149,6 +150,26 @@ public class DriverAutoAssigner {
             return Optional.of(DriverRejection.incompatibleVehicle(driver));
         }
         return Optional.ofNullable(evaluate(driver, workloadOf(driver), tour, DriverHoursRules.daySpans(tour), true).rejection());
+    }
+
+    public List<DriverRejection> rejectionsFor(Driver driver, TourProcessingDraftAssignment tour) {
+        List<DriverRejection> rejections = new ArrayList<>();
+        if (!ACTIVE_STATUS.equalsIgnoreCase(driver.getStatus())) {
+            rejections.add(DriverRejection.inactiveDriver(driver));
+        }
+        if (!hasValidSchedule(tour)) {
+            rejections.add(DriverRejection.invalidSchedule());
+            return rejections;
+        }
+        Vehicle vehicle = DriverHoursRules.assignedVehicle(tour, vehiclesById);
+        if (vehicle != null && !DriverHoursRules.canDrive(driver, vehicle)) {
+            rejections.add(DriverRejection.incompatibleVehicle(driver));
+        }
+        evaluate(driver, workloadOf(driver), tour, DriverHoursRules.daySpans(tour), true, rejection -> {
+            rejections.add(rejection);
+            return false;
+        });
+        return rejections;
     }
 
     public List<String> reasonsForUnassigned(TourProcessingDraftAssignment tour, boolean ulloaOnly) {
@@ -1050,12 +1071,20 @@ public class DriverAutoAssigner {
     }
 
     private Evaluation evaluate(Driver driver, DriverWorkload workload, TourProcessingDraftAssignment tour, List<TourDaySpan> spans, boolean enforceSurplusThreshold) {
+        return evaluate(driver, workload, tour, spans, enforceSurplusThreshold, rejection -> true);
+    }
+
+    private Evaluation evaluate(Driver driver, DriverWorkload workload, TourProcessingDraftAssignment tour, List<TourDaySpan> spans,
+            boolean enforceSurplusThreshold, Predicate<DriverRejection> stopsAt) {
         if (workload.holdsSiblingOf(tour)) {
             workload = workload.withoutSiblingsOf(tour);
         }
-        Optional<TourProcessingDraftAssignment> overlapping = workload.findOverlap(tour);
-        if (overlapping.isPresent()) {
-            return Evaluation.rejected(DriverRejection.overlap(driver, overlapping.get()));
+        Optional<DriverRejection> overlap = workload.findOverlaps(tour)
+                .map(other -> DriverRejection.overlap(driver, other))
+                .filter(stopsAt)
+                .findFirst();
+        if (overlap.isPresent()) {
+            return Evaluation.rejected(overlap.get());
         }
 
         Map<LocalDate, Double> hoursByDate = workload.hoursByDate();
@@ -1067,8 +1096,10 @@ public class DriverAutoAssigner {
             }
             sharesDay = true;
             if (hoursAlreadyThatDay + span.hours() > DriverHoursRules.MAX_STACKED_DAY_HOURS + DriverHoursRules.HOURS_TOLERANCE) {
-                return Evaluation.rejected(
-                        DriverRejection.dayHoursExceeded(driver, span.date(), hoursAlreadyThatDay, span.hours()));
+                DriverRejection rejection = DriverRejection.dayHoursExceeded(driver, span.date(), hoursAlreadyThatDay, span.hours());
+                if (stopsAt.test(rejection)) {
+                    return Evaluation.rejected(rejection);
+                }
             }
         }
 
@@ -1076,15 +1107,24 @@ public class DriverAutoAssigner {
         DriverMonthTotals before = workload.totals(surplusCap, monthWeekends);
         DriverMonthTotals after = workload.totalsWith(tour, surplusCap, monthWeekends);
         if (after.weekendsWorked() > before.weekendsWorked() && after.weekendsWorked() > weekendCap) {
-            return Evaluation.rejected(DriverRejection.weekendCapExceeded(driver, after.weekendsWorked(), weekendCap));
+            DriverRejection rejection = DriverRejection.weekendCapExceeded(driver, after.weekendsWorked(), weekendCap);
+            if (stopsAt.test(rejection)) {
+                return Evaluation.rejected(rejection);
+            }
         }
         if (enforceSurplusThreshold && !conditionalTours.contains(tour)
                 && overtimeWithoutConditionalTours(workload, tour, surplusCap, after) > DriverHoursRules.HOURS_TOLERANCE
                 && after.surplusHours() < surplusCap * DriverHoursRules.SURPLUS_CUTOFF_RATIO - DriverHoursRules.HOURS_TOLERANCE) {
-            return Evaluation.rejected(DriverRejection.weekendWithoutSurplus(driver, after.surplusHours(), surplusCap));
+            DriverRejection rejection = DriverRejection.weekendWithoutSurplus(driver, after.surplusHours(), surplusCap);
+            if (stopsAt.test(rejection)) {
+                return Evaluation.rejected(rejection);
+            }
         }
         if (after.overtimeHours() > DriverHoursRules.MONTHLY_OVERTIME_CAP + DriverHoursRules.HOURS_TOLERANCE) {
-            return Evaluation.rejected(DriverRejection.overtimeCapExceeded(driver, after.overtimeHours()));
+            DriverRejection rejection = DriverRejection.overtimeCapExceeded(driver, after.overtimeHours());
+            if (stopsAt.test(rejection)) {
+                return Evaluation.rejected(rejection);
+            }
         }
 
         double gap = workload.tours().stream().mapToDouble(existing -> gapBetween(existing, tour)).min()

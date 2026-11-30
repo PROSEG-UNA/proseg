@@ -579,6 +579,35 @@ class TourProcessingDraftServiceTest {
     }
 
     @Test
+    void listsDriversThatCannotAttendTheEditedTourIgnoringThatTourItself() {
+        TourProcessingDraft draft = draftWithPeriod();
+        Driver driver = catalogDriver();
+        TourProcessingDraftTour edited = oneDayTour(draft);
+        edited.primaryAssignment().setDriverId(driver.getId());
+        TourProcessingDraftTour other = shortRow(draft, 9, "200", "2026-05-05", "08:00", "17:00", driver.getName());
+        other.primaryAssignment().setDriverId(driver.getId());
+        when(draftRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        when(rowRepository.findByIdAndDraftId(edited.getId(), draft.getId())).thenReturn(Optional.of(edited));
+        when(rowRepository.findAllByDraftIdOrderByRowNumberAsc(draft.getId())).thenReturn(List.of(edited, other));
+        when(driverRepository.findAll()).thenReturn(List.of(driver));
+        var request = com.proseg.msvc_transport.dto.tourprocessing.TourProcessingResourceEligibilityRequestDto.builder()
+                .rowId(edited.getId())
+                .departureDate(LocalDate.of(2026, 5, 4))
+                .departureTime(LocalTime.of(8, 0))
+                .returnDate(LocalDate.of(2026, 5, 4))
+                .returnTime(LocalTime.of(12, 0))
+                .build();
+
+        assertThat(service.resourceEligibility(draft.getId(), request).drivers()).isEmpty();
+
+        request.setReturnDate(LocalDate.of(2026, 5, 5));
+        assertThat(service.resourceEligibility(draft.getId(), request).drivers()).singleElement().satisfies(eligibility -> {
+            assertThat(eligibility.id()).isEqualTo(driver.getId());
+            assertThat(eligibility.reasons()).anyMatch(reason -> reason.contains("200"));
+        });
+    }
+
+    @Test
     void warnsWithoutPersistingWhenTheEditedTourOverlapsAnotherDriver() {
         TourProcessingDraft draft = draftWithPeriod();
         TourProcessingDraftTour oneDayTour = oneDayTour(draft);

@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 public record DriverRejection(Reason reason, String message) {
 
     public enum Reason {
+        INACTIVE_DRIVER,
         INVALID_SCHEDULE,
         INCOMPATIBLE_VEHICLE,
         OVERLAP,
@@ -23,6 +24,10 @@ public record DriverRejection(Reason reason, String message) {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    static DriverRejection inactiveDriver(Driver driver) {
+        return new DriverRejection(Reason.INACTIVE_DRIVER, "El chofer " + driver.getName() + " no está activo.");
+    }
 
     static DriverRejection invalidSchedule() {
         return new DriverRejection(Reason.INVALID_SCHEDULE, "La gira tiene datos incompletos o su regreso no es posterior a la salida.");

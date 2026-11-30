@@ -121,6 +121,11 @@ export async function updateTourProcessingDraftRow(draftId, rowId, payload) {
     return data?.data ?? null;
 }
 
+export async function fetchTourProcessingDraftResourceEligibility(draftId, payload) {
+    const { data } = await axios.post(`${TRANSPORT_ENDPOINTS.tourProcessingDrafts}/${draftId}/resource-eligibility`, payload, transportConfig);
+    return data?.data ?? null;
+}
+
 export async function previewNewTourProcessingDraftRowWarnings(draftId, payload) {
     const { data } = await axios.post(`${TRANSPORT_ENDPOINTS.tourProcessingDrafts}/${draftId}/rows/warnings`, payload, transportConfig);
     return data?.data ?? [];

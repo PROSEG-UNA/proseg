@@ -7,6 +7,8 @@ import { PERMISSIONS } from '../../../../common/constants/permissions';
 import { usePermissions } from '../../../../common/hooks/index.js';
 import { queryKeys } from '../../../../common/query';
 import { toExternalVehicleOption } from '../../hooks/useTransportOptions.js';
+import { useTourProcessingResourceEligibility } from '../../hooks/useTourProcessingResourceEligibility.js';
+import ResourceEligibilityIcon from './ResourceEligibilityIcon.jsx';
 import ExternalVehicleFormModal from '../externalHiring/ExternalVehicleFormModal.jsx';
 import {
     buildExternalVehicleCatalogEntry,
@@ -22,7 +24,7 @@ function isSameEntry(option, value) {
     return catalogEntryLabel(option) === catalogEntryLabel(value);
 }
 
-function renderCatalogOption({ key, ...props }, option) {
+function renderCatalogOption({ key, ...props }, option, reasons) {
     return (
         <Box component="li" key={key} {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -31,12 +33,13 @@ function renderCatalogOption({ key, ...props }, option) {
                     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{option.secondary}</Typography>
                 )}
             </Box>
+            {reasons && <ResourceEligibilityIcon reasons={reasons} />}
         </Box>
     );
 }
 
 export default function ExternalVehicleCatalogField({
-    provider = '', plate = '', onChange, options, loading, loaded, isEdit, disabled, errorText, sx,
+    provider = '', plate = '', onChange, options, loading, loaded, isEdit, disabled, errorText, eligibility, sx,
 }) {
     const theme = useTheme();
     const accentColor = theme.vars.palette.tones.rose.fg;
@@ -44,6 +47,7 @@ export default function ExternalVehicleCatalogField({
     const { hasPermission } = usePermissions();
     const [addOpen, setAddOpen] = useState(false);
     const [popupOpen, setPopupOpen] = useState(false);
+    const { vehicles: reasonsById } = useTourProcessingResourceEligibility(eligibility, popupOpen);
     const canAdd = hasPermission(PERMISSIONS.TRANSPORT.VEHICLES.MANAGE);
 
     const entries = useMemo(
@@ -111,7 +115,7 @@ export default function ExternalVehicleCatalogField({
                         getOptionLabel={catalogEntryLabel}
                         isOptionEqualToValue={isSameEntry}
                         filterOptions={filterCatalogEntries}
-                        renderOption={renderCatalogOption}
+                        renderOption={(props, option) => renderCatalogOption(props, option, reasonsById.get(option.id))}
                         slotProps={{ listbox: { sx: { maxHeight: 320 } } }}
                         open={popupOpen}
                         onOpen={() => setPopupOpen(true)}

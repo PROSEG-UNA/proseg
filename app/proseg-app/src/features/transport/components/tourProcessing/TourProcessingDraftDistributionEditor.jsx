@@ -21,7 +21,7 @@ const RESOURCE_TYPES = [
 
 export default function TourProcessingDraftDistributionEditor({
     assignments, totalPassengers, onChange, isEdit, saving, fieldSx, borrowedVehicles, error,
-    vehicleOptions, initialMode, onModeChange, externalVehicles = NO_EXTERNAL_VEHICLES,
+    vehicleOptions, initialMode, onModeChange, externalVehicles = NO_EXTERNAL_VEHICLES, eligibility,
 }) {
     const [mode, setMode] = useState(() => initialMode ?? detectTripMode(assignments));
     const updateMode = (nextMode) => {
@@ -226,6 +226,14 @@ export default function TourProcessingDraftDistributionEditor({
             )}
             {assignments.map((assignment, index) => {
                 const capacity = capacityOfResource(assignment);
+                const tripEligibility = eligibility && {
+                    ...eligibility,
+                    resourceType: assignment.resourceType,
+                    driver: assignment.driver,
+                    vehicle: assignment.vehicle,
+                    borrowedVehicleId: assignment.borrowedVehicleId,
+                    passengers: assignment.passengers,
+                };
                 return (
                 <Box key={index} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
@@ -299,6 +307,7 @@ export default function TourProcessingDraftDistributionEditor({
                                 loaded={externalVehicles.loaded}
                                 isEdit={isEdit}
                                 disabled={saving}
+                                eligibility={tripEligibility}
                                 sx={fieldSx}
                             />
                         ) : (
@@ -307,6 +316,7 @@ export default function TourProcessingDraftDistributionEditor({
                                 kind="driver"
                                 generalServicesOnly={assignment.resourceType !== 'BORROWED_VEHICLE'}
                                 unitTabs={assignment.resourceType === 'BORROWED_VEHICLE'}
+                                eligibility={tripEligibility}
                                 value={assignment.driver || ''}
                                 onChange={(value) => changeDriver(index, value)}
                                 isEdit={isEdit}
@@ -321,6 +331,7 @@ export default function TourProcessingDraftDistributionEditor({
                                 value={assignment.borrowedVehicleId}
                                 plate={assignment.borrowedVehiclePlate ?? ''}
                                 onChange={(id) => changeAssignment(index, 'borrowedVehicleId', id)}
+                                eligibility={tripEligibility}
                                 disabled={saving}
                                 sx={fieldSx}
                             />
@@ -331,6 +342,7 @@ export default function TourProcessingDraftDistributionEditor({
                                 kind="vehicle"
                                 value={assignment.vehicle || ''}
                                 onChange={(value) => changeAssignment(index, 'vehicle', value)}
+                                eligibility={tripEligibility}
                                 isEdit={isEdit}
                                 disabled={saving}
                                 sx={fieldSx}
